@@ -2553,9 +2553,6 @@ void AmrIce::writeMetaDataHDF5(HDF5Handle& a_handle,
   headerData.m_int["current_step"] = m_cur_step; 
   headerData.m_real["time"] = time();
   headerData.m_real["dt"] = a_dt;
-  headerData.m_string["svn_version"] = SVN_REV;
-  headerData.m_string["svn_repository"] = SVN_REP;
-  headerData.m_string["svn_url"] = SVN_URL;
   headerData.m_string["git_hash"] = GIT_HASH;
   headerData.m_string["git_remote"] = GIT_REMOTE;
   headerData.m_int["bisicles_version_major"] = BISICLES_VERSION_MAJOR;
