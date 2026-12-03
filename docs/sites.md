@@ -86,22 +86,14 @@ configuration, used the file
 ### Blue Crystal Phase 5, GNU Compilers
 
 Blue Crystal Phase 5 in an x86 HPC managed by the Bristol Centre for Supercomputing. 
-The OS is Rocky Linux 9.8. BC5 is in early release, with [some documentation](https://docs.isambard.ac.uk/specs).
-Some common programs are not yet installed, notably there is no python with 
-development compinents (Python.h etc) and the system perl is missing
-key packages for Chombo's build system. For now, hdf5, perl, python, and 
-petsc can be found in /projects/b56av/bike. There is no mpi module, but openmpi
-is installed in /opt/ohpc/pub/mpi/openmpi4-gnu12/4.1.5/
+The OS is Rocky Linux 9.8. BC5 is in early release, with [some documentation](https://docs.isambard.ac.uk/user-documentation/faqs/bc5-launch/).
+The main modules we need are installed as part of the EESSI system.
 
-Run the following
-
-    module load gnu12
-    export BIKE_DEPS=/projects/b56av/bike/
-    export PATH=$BIKE_DEPS/python/bin/:$PATH
-    export PATH=$BIKE_DEPS/perl/bin/:$PATH
-    export PATH=/opt/ohpc/pub/mpi/openmpi4-gnu12/4.1.5/bin/:$PATH
-    export PETSC_DIR=$BIKE_DEPS/petsc
-    export HDF5_PAR_DIR=$BIKE_DEPS/hdf5/parallel
+    module use /cvmfs/software.eessi.io/init/modules 
+    module load EESSI/2025.06
+    module load gompi/2025b
+    module load HDF5/1.14.6-gompi-2025b
+    module load Python/3.13.5-GCCcore-14.3.0
 
 It should then be possible to build in usual way. The file  
 $BISICLES_HOME/Chombo/lib/mk/Make.defs.local should contain:
@@ -118,6 +110,7 @@ $BISICLES_HOME/Chombo/lib/mk/Make.defs.local should contain:
     cxxoptflags += -O3
     foptflags += -cpp -O3 
     USE_HDF=TRUE
+    HDF5_PAR_DIR=$(HDF5_DIR)
     HDF5_SER_DIR=$(HDF5_PAR_DIR)# unless you decided to build serial versions for some reason 
     HDFLIBFLAGS=   -L$(HDF5_SER_DIR)/lib  -lhdf5 -lz -Wl,-rpath=$(HDF5_PAR_DIR)/lib
     HDFMPILIBFLAGS=-L$(HDF5_PAR_DIR)/lib  -lhdf5 -lz -Wl,-rpath=$(HDF5_PAR_DIR)/lib
@@ -128,7 +121,8 @@ The file  $BISICLES_HOME/BISICLES/code/mk/Make.defs.none should include
 
     PYTHON_INC=$(shell python3-config --includes)
     #--ldflags does not include -lpython for reasons that escape me
-    PYTHON_LIBS=-lpython3.12 $(shell python3-config --ldflags)
+    PYTHON_LIBS=-lpython3.13 $(shell python3-config --ldflags)
+
 
 ### Isambard 3
 

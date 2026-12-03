@@ -73,34 +73,6 @@ $(error $(FFTWDIR)/include/fftw3.h does not exist)
 endif
 endif
 
-
-SVN_URL := unknown
-SVN_REP := unknown
-SVN_REV := unknown
-
-ifneq ($(shell which svn),)
-
-SVN_REV=$(shell cd $(BISICLES_BRANCH) ; svnversion -n)
-
-ifeq ($(SVN_REV),Unversioned directory)
-
-SVN_REV := unknown
-SVN_URL := unknown
-SVN_REP := unknown
-
-else
-
-SVN_REP := $(shell cd $(BISICLES_BRANCH) ; svn info | awk '/Repository Root:/ {print $$3}')
-SVN_URL := $(shell cd $(BISICLES_BRANCH) ; svn info | awk '/^URL:/ {print $$2}')
-
-endif
-endif
-
-CPPFLAGS += -DSVN_REV='"$(SVN_REV)"'
-CPPFLAGS += -DSVN_REP='"$(SVN_REP)"'
-CPPFLAGS += -DSVN_URL='"$(SVN_URL)"'
-
-
 GIT_HASH := unknown
 GIT_REMOTE := unknown
 
