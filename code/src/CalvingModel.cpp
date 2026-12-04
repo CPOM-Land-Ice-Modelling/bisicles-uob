@@ -18,62 +18,35 @@
 #include "CalvingF_F.H"
 #include "NamespaceHeader.H"
 
-/// a default implementation
-/**
-   most models provide a criterion, rather than a rate.
- */
-void
-CalvingModel::getCalvingRate(LevelData<FArrayBox>& a_calvingRate, const AmrIce& a_amrIce,int a_level)
+/// ADD scalar frontal ablation rate r to a vector v || to grad(f) or -u
+
+void 
+CalvingModel::rateToVector(LevelData<FArrayBox>& a_v,
+	        const LevelData<FArrayBox>& a_r,	
+		const LevelData<FArrayBox>& a_u, 
+		const LevelData<FArrayBox>& a_f,
+		const DisjointBoxLayout& a_grids, 
+		bool a_front_normal)
 {
-  DataIterator dit = a_calvingRate.dataIterator();
-  for (dit.begin(); dit.ok(); ++dit)
-    {
-      a_calvingRate[dit].setVal(0.0);
-    }
-}
-
-/// a default implementation
-/**
-   most models provide a criterion, rather than a rate.
-*/ 
-bool
-CalvingModel::getCalvingVel(LevelData<FArrayBox>& a_centreCalvingVel,
-			      const LevelData<FArrayBox>& a_centreIceVel,
-			      const DisjointBoxLayout& a_grids,
-			      const AmrIce& a_amrIce,int a_level)
-{
-  // Default fallback for calving models that only provide a scalar rate:
-  // u_c = -rate * grad(f)/|grad f|, with a velocity-direction fallback
-  // where the ice-fraction gradient vanishes.
-  DataIterator _dit = a_centreCalvingVel.dataIterator();
-  for (_dit.begin(); _dit.ok(); ++_dit)
-    {
-      a_centreCalvingVel[_dit].setVal(0.0);
-    }
-
-  LevelData<FArrayBox> calvingRate(a_grids, 1, 2*IntVect::Unit);
-  getCalvingRate(calvingRate, a_amrIce, a_level);
-  calvingRate.exchange();
-
-  const LevelData<FArrayBox>& fracLevel = *a_amrIce.iceFraction(a_level);
-  const LevelData<FArrayBox>& velLevel = *a_amrIce.velocity(a_level);
 
   for (DataIterator dit(a_grids); dit.ok(); ++dit)
     {
-      const FArrayBox& frac = fracLevel[dit];
-      const FArrayBox& u = velLevel[dit];
-      FArrayBox& uc = a_centreCalvingVel[dit];
+      const FArrayBox& frac = a_f[dit];
+      const FArrayBox& u = a_u[dit];
+      FArrayBox& uc = a_v[dit];
       Box gbox = a_grids[dit];
       gbox.grow(1);
       for (BoxIterator bit(gbox); bit.ok(); ++bit)
         {
           const IntVect& iv = bit();
+	
           D_TERM(Real gx = frac(iv + BASISV(0), 0) - frac(iv - BASISV(0), 0);,
                  Real gy = frac(iv + BASISV(1), 0) - frac(iv - BASISV(1), 0);,
                  Real gz = frac(iv + BASISV(2), 0) - frac(iv - BASISV(2), 0);)
-          Real g  = std::sqrt(D_TERM(gx*gx, + gy*gy, + gz*gz));
-          Real rate = calvingRate[dit](iv, 0);
-          if (g > TINY_NORM)
+	  Real g  = std::sqrt(D_TERM(gx*gx, + gy*gy, + gz*gz));
+	  
+	  Real rate = a_r[dit](iv, 0);
+          if ((g > TINY_NORM) && a_front_normal)
             {
               D_TERM(uc(iv, 0) = rate * gx / g;,
                      uc(iv, 1) = rate * gy / g;,
@@ -98,9 +71,53 @@ CalvingModel::getCalvingVel(LevelData<FArrayBox>& a_centreCalvingVel,
         }
     }
 
-  a_centreCalvingVel.exchange();
-  return true;
+  a_v.exchange();
+
 }
+
+/// a default implementation
+/**
+   most models provide a criterion, rather than a rate.
+ */
+void
+CalvingModel::getCalvingRate(LevelData<FArrayBox>& a_calvingRate, const AmrIce& a_amrIce,int a_level)
+{
+  DataIterator dit = a_calvingRate.dataIterator();
+  for (dit.begin(); dit.ok(); ++dit)
+    {
+      a_calvingRate[dit].setVal(0.0);
+    }
+}
+
+/// a default implementation
+/**
+   most models provide a criterion, rather than a rate.
+*/ 
+//bool
+//CalvingModel::getCalvingVel(LevelData<FArrayBox>& a_centreCalvingVel,
+//			      const LevelData<FArrayBox>& a_centreIceVel,
+//			      const DisjointBoxLayout& a_grids,
+//			      const AmrIce& a_amrIce,int a_level)
+//{
+//  // Default fallback for calving models that only provide a scalar rate:
+//  // u_c = -rate * grad(f)/|grad f|, with a velocity-direction fallback
+//  // where the ice-fraction gradient vanishes.
+//  DataIterator _dit = a_centreCalvingVel.dataIterator();
+//  for (_dit.begin(); _dit.ok(); ++_dit)
+//    {
+//     a_centreCalvingVel[_dit].setVal(0.0);
+//    }
+//  LevelData<FArrayBox> calvingRate(a_grids, 1, 2*IntVect::Unit);
+//  getCalvingRate(calvingRate, a_amrIce, a_level);
+//  calvingRate.exchange();
+//
+//  const LevelData<FArrayBox>& fracLevel = *a_amrIce.iceFraction(a_level);
+//  const LevelData<FArrayBox>& velLevel = *a_amrIce.velocity(a_level);
+//
+//  rateToVector(a_centreCalvingVel, calvingRate, velLevel, fracLevel, a_grids, true);
+//
+//  return true;
+//}
 
 void
 CalvingModel::getWaterDepth(LevelData<FArrayBox>& a_waterDepth, const AmrIce& a_amrIce,int a_level)
@@ -352,37 +369,37 @@ CompositeCalvingModel::getCalvingRate(LevelData<FArrayBox>& a_rate,
     }
 }
 
-bool 
-CompositeCalvingModel::getCalvingVel
-(LevelData<FArrayBox>& a_centreCalvingVel,
- const LevelData<FArrayBox>& a_centreIceVel,
- const DisjointBoxLayout& a_grids,
- const AmrIce& a_amrIce,int a_level)
-{
-  bool s = m_vectModels[0]->getCalvingVel(a_centreCalvingVel, a_centreIceVel,
-					  a_grids, a_amrIce, a_level);
-  int n = 1;
-  LevelData<FArrayBox> tmp(a_grids,SpaceDim,a_centreCalvingVel.ghostVect());
-  while ((s) && (n <  m_vectModels.size()))
-  {
-    s = m_vectModels[n]->getCalvingVel(tmp, a_centreIceVel,
-				       a_grids, a_amrIce, a_level);
-    if (s)
-      {
-	for (DataIterator dit(a_grids); dit.ok(); ++dit)
-	  {
-	    a_centreCalvingVel[dit] += tmp[dit];
-	  }
-      }
-    n++;
-  }
-  if (!s)
-    {
-      return CalvingModel::getCalvingVel(a_centreCalvingVel, a_centreIceVel,
-                                        a_grids, a_amrIce, a_level);
-    }
-  return s;
-}
+//bool 
+//CompositeCalvingModel::getCalvingVel
+//(LevelData<FArrayBox>& a_centreCalvingVel,
+// const LevelData<FArrayBox>& a_centreIceVel,
+// const DisjointBoxLayout& a_grids,
+// const AmrIce& a_amrIce,int a_level)
+//{
+//  bool s = m_vectModels[0]->getCalvingVel(a_centreCalvingVel, a_centreIceVel,
+//					  a_grids, a_amrIce, a_level);
+//  int n = 1;
+//  LevelData<FArrayBox> tmp(a_grids,SpaceDim,a_centreCalvingVel.ghostVect());
+//  while ((s) && (n <  m_vectModels.size()))
+//  {
+///    s = m_vectModels[n]->getCalvingVel(tmp, a_centreIceVel,
+//				       a_grids, a_amrIce, a_level);
+//   if (s)
+//      {
+//	for (DataIterator dit(a_grids); dit.ok(); ++dit)
+//	  {
+//	    a_centreCalvingVel[dit] += tmp[dit];
+//	  }
+//      }
+//    n++;
+//  }
+//  if (!s)
+//    {
+//      return CalvingModel::getCalvingVel(a_centreCalvingVel, a_centreIceVel,
+//                                        a_grids, a_amrIce, a_level);
+//    }
+//  return s;
+//}
   
 CompositeCalvingModel::~CompositeCalvingModel()
 {
@@ -546,72 +563,72 @@ RateAuBuhatCalvingModel::~RateAuBuhatCalvingModel()
   
 }
 
-bool 
-RateAuBuhatCalvingModel::getCalvingVel
-(LevelData<FArrayBox>& a_centreCalvingVel,
- const LevelData<FArrayBox>& a_centreIceVel,
- const DisjointBoxLayout& a_grids,
- const AmrIce& a_amrIce,int a_level)
-{
-  if (!m_vector)
-    {
-      return CalvingModel::getCalvingVel(a_centreCalvingVel, a_centreIceVel,
-                                        a_grids, a_amrIce, a_level);
-    }  
-  // cell-centered proportion
-  LevelData<FArrayBox> prop(a_grids, 1, 2*IntVect::Unit);
-  m_proportion->evaluate(prop, a_amrIce, a_level, a_amrIce.dt());
-  prop.exchange();
-  
-  // -velocity * proportion
-  for (DataIterator dit(a_grids); dit.ok(); ++dit)
-    {
-      prop[dit] *= -1;
-      a_centreCalvingVel[dit].copy(a_centreIceVel[dit]);
-      for (int dir = 0; dir < SpaceDim; ++dir)
-	{
-	  a_centreCalvingVel[dit].mult(prop[dit], 0, dir, 1);
-	}
-    }
-
-  if (m_independent)
-    {
-      // cell-centered independent part 
-      LevelData<FArrayBox> ccrate(a_grids, 1, 1*IntVect::Unit);
-      m_independent->evaluate(ccrate, a_amrIce, a_level, a_amrIce.dt());
-      ccrate.exchange();
-     
-      for (DataIterator dit(a_grids); dit.ok(); ++dit)
-        {
-	  const FArrayBox& u = a_centreIceVel[dit];
-	  const FArrayBox& frac = (*a_amrIce.iceFraction(a_level))[dit];
-	  FArrayBox& u_c = a_centreCalvingVel[dit];
-	  
-	  Box gbox = a_grids[dit];
-	  gbox.grow(1);
-	  for (BoxIterator bit(gbox); bit.ok(); ++bit)
-	    {
-	      const IntVect& iv = bit();
-	      if (m_independent_normal)
-	      {
-		Real dfdx = frac(iv + BASISV(0)) - frac(iv - BASISV(0));
-		Real dfdy = frac(iv + BASISV(1)) - frac(iv - BASISV(1));
-		Real df = 1.0e-10 + std::sqrt(dfdx*dfdx + dfdy*dfdy);
-		u_c(iv,0) += ccrate[dit](iv)*dfdx/df;
-		u_c(iv,1) += ccrate[dit](iv)*dfdy/df;
-	      }
-	      else
-	      {	      
-	      	Real umod = 1.0e-10 + std::sqrt(u(iv,0)*u(iv,0) + u(iv,1)*u(iv,1));
-	      	u_c(iv,0) -=  ccrate[dit](iv)*u(iv,0) / umod;
-	      	u_c(iv,1) -=  ccrate[dit](iv)*u(iv,1) / umod;
-	      } // normal vs anti-parallel
-	    } // bit
-	} // dit
-    } // m_independent
-  return true;
-  
-}
+//bool 
+//RateAuBuhatCalvingModel::getCalvingVel
+//(LevelData<FArrayBox>& a_centreCalvingVel,
+// const LevelData<FArrayBox>& a_centreIceVel,
+// const DisjointBoxLayout& a_grids,
+// const AmrIce& a_amrIce,int a_level)
+//{
+//  if (!m_vector)
+//    {
+//      return CalvingModel::getCalvingVel(a_centreCalvingVel, a_centreIceVel,
+//                                        a_grids, a_amrIce, a_level);
+//    }  
+//  // cell-centered proportion
+//  LevelData<FArrayBox> prop(a_grids, 1, 2*IntVect::Unit);
+//  m_proportion->evaluate(prop, a_amrIce, a_level, a_amrIce.dt());
+//  prop.exchange();
+//  
+//  // -velocity * proportion
+//  for (DataIterator dit(a_grids); dit.ok(); ++dit)
+//    {
+//      prop[dit] *= -1;
+//      a_centreCalvingVel[dit].copy(a_centreIceVel[dit]);
+//      for (int dir = 0; dir < SpaceDim; ++dir)
+//	{
+//	  a_centreCalvingVel[dit].mult(prop[dit], 0, dir, 1);
+//	}
+//    }
+//
+//  if (m_independent)
+//    {
+//      // cell-centered independent part 
+//      LevelData<FArrayBox> ccrate(a_grids, 1, 1*IntVect::Unit);
+//      m_independent->evaluate(ccrate, a_amrIce, a_level, a_amrIce.dt());
+//      ccrate.exchange();
+//     
+//      for (DataIterator dit(a_grids); dit.ok(); ++dit)
+//        {
+//	  const FArrayBox& u = a_centreIceVel[dit];
+//	  const FArrayBox& frac = (*a_amrIce.iceFraction(a_level))[dit];
+//	  FArrayBox& u_c = a_centreCalvingVel[dit];
+//	  
+//	  Box gbox = a_grids[dit];
+//	  gbox.grow(1);
+//	  for (BoxIterator bit(gbox); bit.ok(); ++bit)
+//	    {
+//	      const IntVect& iv = bit();
+//	      if (m_independent_normal)
+//	      {
+//		Real dfdx = frac(iv + BASISV(0)) - frac(iv - BASISV(0));
+//		Real dfdy = frac(iv + BASISV(1)) - frac(iv - BASISV(1));
+//		Real df = 1.0e-10 + std::sqrt(dfdx*dfdx + dfdy*dfdy);
+//		u_c(iv,0) += ccrate[dit](iv)*dfdx/df;
+//		u_c(iv,1) += ccrate[dit](iv)*dfdy/df;
+//	      }
+//	      else
+//	      {	      
+//	      	Real umod = 1.0e-10 + std::sqrt(u(iv,0)*u(iv,0) + u(iv,1)*u(iv,1));
+//	      	u_c(iv,0) -=  ccrate[dit](iv)*u(iv,0) / umod;
+//	      	u_c(iv,1) -=  ccrate[dit](iv)*u(iv,1) / umod;
+//	      } // normal vs anti-parallel
+//	    } // bit
+//	} // dit
+//    } // m_independent
+//  return true;
+//  
+//}
 
 
 
@@ -701,7 +718,7 @@ void VonMisesCalvingModel::evaluateCriterion
 {
 }
 
-
+/*
 bool 
 VonMisesCalvingModel::getCalvingVel
 (LevelData<FArrayBox>& a_centreCalvingVel,
@@ -781,9 +798,9 @@ VonMisesCalvingModel::getCalvingVel
     }
   
   return true;
-  
+ 
 }
-
+*/
 
 void
 VonMisesCalvingModel::getCalvingRate
@@ -886,7 +903,7 @@ CalvingModel* CriterionToRateCalvingModel::new_CalvingModel()
   ptr->m_criterion = m_criterion->new_CalvingModel();
   return static_cast<CalvingModel*>(ptr);
 }
-
+/*
 bool 
 CriterionToRateCalvingModel::getCalvingVel
 (LevelData<FArrayBox>& a_centreCalvingVel,
@@ -933,7 +950,7 @@ CriterionToRateCalvingModel::getCalvingVel
     }
   return true;  
 }
-
+*/
 void CriterionToRateCalvingModel::getCalvingRate
 (LevelData<FArrayBox>& a_calvingRate, 
  const AmrIce& a_amrIce,int a_level)

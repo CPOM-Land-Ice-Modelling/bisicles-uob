@@ -21,13 +21,14 @@ void  MaskedIntegration::integrateScalarInside
 (Real& a_integral, 
  function<bool(Real h, Real f, int mask)> a_inside,
  const Vector<RefCountedPtr<LevelSigmaCS > >& a_coords,
- const Vector<LevelData<FArrayBox>* >& a_integrand, 
+ const Vector<LevelData<FArrayBox>* >& a_integrand,
+ int a_integrand_comp, 
  const Vector<LevelData<FArrayBox>* >& a_topography,
  const Vector<LevelData<FArrayBox>* >& a_thickness,
  const Vector<LevelData<FArrayBox>* >& a_iceFrac,
  const Vector<LevelData<FArrayBox>* >& a_sectorMaskFraction,
  const Vector<Real>& a_dx, const Vector<int>& a_ratio,
- int a_finestLevel, 
+ int a_finestLevel,  
  int a_maskNo, int a_maskComp)
 {
   CH_TIME("MaskedIntegration::integrateScalarInside");
@@ -55,7 +56,7 @@ void  MaskedIntegration::integrateScalarInside
 	      Real sf = (a_maskNo == 0)?1.0:(*a_sectorMaskFraction[lev])[dit](iv, a_maskComp);
 	      if (a_inside(thck(iv), frac(iv), mask(iv)))
 		{
-		  g(iv) = f(iv)*sf;
+		  g(iv) = f(iv,a_integrand_comp)*sf;
 		}
 	    } // bit
 	} //dit
@@ -240,6 +241,13 @@ void DomainDiagnosticData::setCFdata()
   cf_info.data = &m_ice_total_calving_flux;
   m_cf_stuff.push_back(cf_info);
 
+  cf_info.short_name = CFIO_DIAGNOSTIC_FRONT_FLUX_SHORT_NAME;
+  cf_info.cf_name = CFIO_DIAGNOSTIC_FRONT_FLUX_CF_NAME;
+  cf_info.long_name = CFIO_DIAGNOSTIC_FRONT_FLUX_LONG_NAME;
+  cf_info.units = "kg yr^-1";
+  cf_info.data = &m_ice_total_front_flux;
+  m_cf_stuff.push_back(cf_info);
+
   cf_info.short_name = CFIO_DIAGNOSTIC_GL_FLUX_SHORT_NAME;
   cf_info.cf_name = CFIO_DIAGNOSTIC_GL_FLUX_CF_NAME;
   cf_info.long_name = CFIO_DIAGNOSTIC_GL_FLUX_LONG_NAME;
@@ -283,16 +291,6 @@ DomainDiagnosticData::initDiagnostics
 
 void DomainDiagnosticData::record(AmrIce& a_amrIce)
 {
-	
-  ParmParse pp_amr("amr");
-  m_mask_domain_diagnostic_data = false;
-  m_domain_diagnostic_data_mask_file = "";
-  m_num_domain_diagnostic_data_masks = 0;
-  pp_amr.query("mask_domain_diagnostic_data", m_mask_domain_diagnostic_data);
-  pp_amr.query("domain_diagnostic_data_mask_file", m_domain_diagnostic_data_mask_file);
-  pp_amr.query("num_domain_diagnostic_data_masks", m_num_domain_diagnostic_data_masks);
-  pp_amr.queryarr("domain_diagnostic_data_mask_names", m_domain_diagnostic_data_mask_names, 0, m_num_domain_diagnostic_data_masks);
-
   Real dt = 1.2345678e+300;
   size_t ithis = m_time.size();
   size_t iprev = ithis - 1;
@@ -339,33 +337,36 @@ void DomainDiagnosticData::record(AmrIce& a_amrIce)
   // capture repetitive args
   auto sumScalar = [coords, topg, thk, hab, frac,
 		    sectorMaskFraction, dx, ratio, n]
-    (const Vector<LevelData<FArrayBox>* >& scalar, function<bool(Real h, Real f, int mask)> inside , int maskNo, int maskComp)
+    (const Vector<LevelData<FArrayBox>* >& scalar, int scalar_comp, function<bool(Real h, Real f, int mask)> inside , int maskNo, int maskComp)
 		   {
 		     Real s;
 		     MaskedIntegration::integrateScalarInside
-		       (s, inside, coords, scalar, topg, thk,
+		       (s, inside, coords, scalar, scalar_comp, topg, thk,
 			frac, sectorMaskFraction, dx, ratio, n-1, maskNo, maskComp);
 		     return s;
 		   };
 
   m_time.push_back(a_amrIce.time());
-  m_ice_volume.push_back(rhoi*sumScalar(thk, entire, 0, 0));
-  m_ice_vaf.push_back(rhoi*sumScalar(hab, ice, 0, 0));
-  m_ice_grounded_area.push_back(sumScalar(frac, grounded, 0, 0));
-  m_ice_floating_area.push_back(sumScalar(frac, floating, 0, 0));
-  m_ice_total_smb.push_back(rhoi*sumScalar(smb, entire, 0, 0));
-  m_ice_total_bmb.push_back(rhoi*sumScalar(bmb, entire, 0, 0));
-  m_ice_floating_total_bmb.push_back(rhoi*sumScalar(bmb, floating, 0, 0));
-  m_ice_grounded_total_bmb.push_back(rhoi*sumScalar(bmb, grounded, 0, 0));
-  m_ice_total_calving_flux.push_back(-rhoi/a_amrIce.dt()*sumScalar(cfluxdt, entire, 0, 0));
-  m_ice_total_gl_flux.push_back(rhoi*sumScalar(glflux, entire, 0, 0)); 
+  m_ice_volume.push_back(rhoi*sumScalar(thk, 0, entire, 0, 0));
+  m_ice_vaf.push_back(rhoi*sumScalar(hab, 0, ice, 0, 0));
+  m_ice_grounded_area.push_back(sumScalar(frac, 0, grounded, 0, 0));
+  m_ice_floating_area.push_back(sumScalar(frac, 0, floating, 0, 0));
+  m_ice_total_smb.push_back(rhoi*sumScalar(smb, 0, entire, 0, 0));
+  m_ice_total_bmb.push_back(rhoi*sumScalar(bmb, 0, entire, 0, 0));
+  m_ice_floating_total_bmb.push_back(rhoi*sumScalar(bmb, 0,  floating, 0, 0));
+  m_ice_grounded_total_bmb.push_back(rhoi*sumScalar(bmb, 0, grounded, 0, 0));
+  Real cf = -rhoi/a_amrIce.dt()*sumScalar(cfluxdt, 0,  entire, 0, 0);
+  Real mf = -rhoi/a_amrIce.dt()*sumScalar(cfluxdt, 1,  entire, 0, 0);
+  m_ice_total_calving_flux.push_back(cf);
+  m_ice_total_front_flux.push_back(mf + cf);
+  m_ice_total_gl_flux.push_back(rhoi*sumScalar(glflux, 0,  entire, 0, 0)); 
 
   int nt = m_time.size() - 1;
   Real err_mass_con = 0.0;
   if (nt > 0){
     Real dvdt = (m_ice_volume[nt] - m_ice_volume[nt-1])/(m_time[nt] - m_time[nt-1]);
     err_mass_con = dvdt
-      - (m_ice_total_smb[nt] + m_ice_total_bmb[nt] + m_ice_total_calving_flux[nt]);
+      - (m_ice_total_smb[nt] + m_ice_total_bmb[nt] + m_ice_total_front_flux[nt]);
   }
   m_error_ice_mass_con.push_back(err_mass_con);
 
@@ -384,38 +385,6 @@ void DomainDiagnosticData::record(AmrIce& a_amrIce)
 		 << m_cf_stuff[i].units << std::endl; 
 	}      
 	}
-	
-  // If we want this output calculated for seperate subdomains defined by a mask
-  if (m_mask_domain_diagnostic_data)
-    {
-      for (int ii=0; ii<m_num_domain_diagnostic_data_masks; ii++) 
-	{
-	  m_domain_diagnostic_data_mask = RefCountedPtr<LevelData<FArrayBox> >(new LevelData<FArrayBox>);
-	  Vector<RefCountedPtr<LevelData<FArrayBox> > > vectData(1, m_domain_diagnostic_data_mask);
-	  Vector<string> name(1,m_domain_diagnostic_data_mask_names[ii]);
-	  readLevelData(vectData,m_domain_diagnostic_data_mask_dx,m_domain_diagnostic_data_mask_file,name,1);
-	  pout() << "DomainDiagnosticData::updateGeometry: Successfully read DomainDiagnosticData mask "<< m_domain_diagnostic_data_mask_names[ii] << " from file " << m_domain_diagnostic_data_mask_file << ". dx = " << m_domain_diagnostic_data_mask_dx << std::endl;
-	  
-	  for (int lev = 0; lev < n; lev++)
-	    {
-	      const RealVect& domainDiagnosticDataDx = RealVect::Unit*m_domain_diagnostic_data_mask_dx;
-	      FillFromReference(*sectorMaskFraction[lev], *m_domain_diagnostic_data_mask, a_amrIce.dx(lev), domainDiagnosticDataDx, true);
-	  }
-		
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": time = " << std::setprecision(12) << std::scientific << a_amrIce.time() << " " << std::defaultfloat << "yr" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": lim = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(thk, entire, 1, 0) << " " << std::defaultfloat << "kg" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": limnsw = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(hab, ice, 1, 0) << " " << std::defaultfloat << "kg" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": iareagr = " << std::setprecision(12) << std::scientific << sumScalar(frac, grounded, 1, 0) << " " << std::defaultfloat << "m^2" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": iareafl = " << std::setprecision(12) << std::scientific << sumScalar(frac, floating, 1, 0) << " " << std::defaultfloat << "m^2" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendacabf = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(smb, entire, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendlibmassbf = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(bmb, entire, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendlibmassbfgr = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(bmb, grounded, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendlibmassbffl = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(bmb, floating, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendlicalvf = " << std::setprecision(12) << std::scientific << -rhoi/a_amrIce.dt()*sumScalar(cfluxdt, entire, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  pout() << "DomainDiagnosticData: time = " << std::fixed << std::setprecision(3) << m_time[nt] << " | " << m_domain_diagnostic_data_mask_names[ii] << ": tendligroundf = " << std::setprecision(12) << std::scientific << rhoi*sumScalar(glflux, entire, 1, 0) << " " << std::defaultfloat << "kg yr^-1" << std::endl; 
-	  	  
-	}
-  }
 
   Real max_err_mass_con(-1.0);
   ParmParse pp("DomainDiagnosticData");
@@ -450,6 +419,7 @@ DomainDiagnosticData* DomainDiagnosticData::timeMean()
       mean.m_ice_floating_total_bmb.push_back(0.0);
       mean.m_ice_grounded_total_bmb.push_back(0.0);
       mean.m_ice_total_calving_flux.push_back(0.0);
+      mean.m_ice_total_front_flux.push_back(0.0);
       mean.m_ice_total_gl_flux.push_back(0.0);
       mean.m_error_ice_mass_con.push_back(0.0);     
       int n = m_time.size() - 1;
@@ -464,6 +434,7 @@ DomainDiagnosticData* DomainDiagnosticData::timeMean()
 	      mean.m_ice_total_bmb[0] += m_ice_total_bmb[i]*dt;
 	      mean.m_ice_total_smb[0] += m_ice_total_smb[i]*dt;
 	      mean.m_ice_total_calving_flux[0] += m_ice_total_calving_flux[i]*dt;
+	      mean.m_ice_total_front_flux[0] += m_ice_total_front_flux[i]*dt;
 	      mean.m_ice_total_gl_flux[0] += m_ice_total_gl_flux[i]*dt;
 	      mean.m_ice_floating_total_bmb[0] += m_ice_floating_total_bmb[i]*dt;
 	      mean.m_ice_grounded_total_bmb[0] += m_ice_grounded_total_bmb[i]*dt;
@@ -511,6 +482,7 @@ void DomainDiagnosticData::reset(int a_len)
      last_to_first_resize(m_ice_floating_total_bmb);
      last_to_first_resize(m_ice_grounded_total_bmb);
      last_to_first_resize(m_ice_total_calving_flux);
+     last_to_first_resize(m_ice_total_front_flux);
      last_to_first_resize(m_ice_total_gl_flux);
      last_to_first_resize(m_error_ice_mass_con);
    }
@@ -526,6 +498,7 @@ void DomainDiagnosticData::reset(int a_len)
      m_ice_floating_total_bmb.resize(a_len);
      m_ice_grounded_total_bmb.resize(a_len);
      m_ice_total_calving_flux.resize(a_len);
+     m_ice_total_front_flux.resize(a_len);
      m_ice_total_gl_flux.resize(a_len);
      m_error_ice_mass_con.resize(a_len);
    }

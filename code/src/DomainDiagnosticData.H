@@ -49,7 +49,8 @@ namespace MaskedIntegration
   (Real& a_integral, 
    function<bool(Real h, Real f, int mask)> a_inside,
    const Vector<RefCountedPtr<LevelSigmaCS > >& a_coords,
-   const Vector<LevelData<FArrayBox>* >& a_integrand, 
+   const Vector<LevelData<FArrayBox>* >& a_integrand,
+   int a_integrand_comp, 
    const Vector<LevelData<FArrayBox>* >& a_topography,
    const Vector<LevelData<FArrayBox>* >& a_thickness,
    const Vector<LevelData<FArrayBox>* >& a_iceFrac,
@@ -86,7 +87,7 @@ namespace MaskedIntegration
 #define CFIO_DIAGNOSTIC_LOWER_SURFACE_GROUNDED_ICE_FLUX_SHORT_NAME "tendlibmassbfgr"
 #define CFIO_DIAGNOSTIC_LOWER_SURFACE_FLOATING_ICE_FLUX_SHORT_NAME "tendlibmassbffl"
 #define CFIO_DIAGNOSTIC_CALVING_FLUX_SHORT_NAME "tendlicalvf"
-#define CFIO_DIAGNOSTIC_ICE_FRONT_CALVING_AND_MELTING_SHORT_NAME "tendlifmassbf"
+#define CFIO_DIAGNOSTIC_FRONT_FLUX_SHORT_NAME "tendlifmassbf"
 #define CFIO_DIAGNOSTIC_GL_FLUX_SHORT_NAME "tendligroundf"
 
 #define CFIO_DIAGNOSTIC_ICE_VOLUME_CF_NAME "land_ice_mass"
@@ -99,7 +100,7 @@ namespace MaskedIntegration
 #define CFIO_DIAGNOSTIC_LOWER_SURFACE_FLOATING_ICE_FLUX_CF_NAME "tendency_of_land_ice_mass_due_to_basal_mass_balance_grounded"
 #define CFIO_DIAGNOSTIC_CALVING_FLUX_CF_NAME "tendency_of_land_ice_mass_due_to_calving"
 #define CFIO_DIAGNOSTIC_GL_FLUX_CF_NAME "tendency_of_grounded_ice_mass_due_to_discharge"
-#define CFIO_DIAGNOSTIC_ICE_FRONT_CALVING_AND_MELTING_CF_NAME "tendency_of_land_ice_mass_due_to_calving_and_ice_front_melting"
+#define CFIO_DIAGNOSTIC_FRONT_FLUX_CF_NAME "tendency_of_land_ice_mass_due_calving_and_ice_front_melting"
 
 #define CFIO_DIAGNOSTIC_ICE_VOLUME_LONG_NAME "Ice mass"
 #define CFIO_DIAGNOSTIC_ICE_VAF_LONG_NAME "Ice mass not displaced by seawater"
@@ -111,7 +112,7 @@ namespace MaskedIntegration
 #define CFIO_DIAGNOSTIC_LOWER_SURFACE_FLOATING_ICE_FLUX_LONG_NAME "Total BMB flux beneath floating ice"
 #define CFIO_DIAGNOSTIC_CALVING_FLUX_LONG_NAME "Total calving flux"
 #define CFIO_DIAGNOSTIC_GL_FLUX_LONG_NAME "Total grounding line flux"
-#define CFIO_DIAGNOSTIC_ICE_FRONT_CALVING_AND_MELTING_LONG_NAME "Total calving and ice front melting flux"
+#define CFIO_DIAGNOSTIC_FRONT_FLUX_LONG_NAME "Total calving and ice front melting flux"
 
 struct cfDiagnostic
 {
@@ -135,7 +136,7 @@ class DomainDiagnosticData
   Vector<Real> m_ice_floating_total_bmb; // total BMB over floating ice
   Vector<Real> m_ice_total_calving_flux; // total calving flux
   Vector<Real> m_ice_total_gl_flux; // total gl flux
-  Vector<Real> m_ice_total_calving_and_ice_front_melting_flux; // total calving and ice front melting flux
+  Vector<Real> m_ice_total_front_flux; // ice front flux
   Vector<Real> m_error_ice_mass_con;
 
   Real m_previous_time, m_previous_volume; // used for computing the calving rate

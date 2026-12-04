@@ -393,7 +393,7 @@ AmrIce::regrid()
 		delete m_calvedIceArea[lev];
 	      }
 	    m_calvedIceArea[lev] = 
-	      new LevelData<FArrayBox>(newDBL,   1, IntVect::Unit) ;
+	      new LevelData<FArrayBox>(newDBL,   2, IntVect::Unit) ;
 
 	    if (m_divThicknessFlux[lev] != NULL)
 	      {

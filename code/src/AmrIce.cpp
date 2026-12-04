@@ -3255,9 +3255,10 @@ AmrIce::levelSetup(int a_level, const DisjointBoxLayout& a_grids)
   levelAllocate(&m_velRHS[a_level],a_grids, SpaceDim,  IntVect::Zero);
   levelAllocate(&m_surfaceThicknessSource[a_level], a_grids,   1, IntVect::Unit) ; setVal(*m_surfaceThicknessSource[a_level],0.0);
   levelAllocate(&m_basalThicknessSource[a_level], a_grids,  1, IntVect::Unit) ; setVal(*m_basalThicknessSource[a_level],0.0); 
-  levelAllocate(&m_calvedIceArea[a_level], a_grids,  1, IntVect::Unit) ;
   levelAllocate(&m_divThicknessFlux[a_level],a_grids,   1, IntVect::Zero) ;
-  levelAllocate(&m_calvedIceThickness[a_level],a_grids, 1, IntVect::Unit);setVal(*m_calvedIceThickness[a_level],0.0);
+  // calved ice thickness and area components: icebergs, meltwater
+  levelAllocate(&m_calvedIceThickness[a_level],a_grids, 2, IntVect::Unit);setVal(*m_calvedIceThickness[a_level],0.0);
+  levelAllocate(&m_calvedIceArea[a_level], a_grids,  2, IntVect::Unit) ;
   levelAllocate(&m_fluxGL[a_level],a_grids, 1, IntVect::Unit); setVal(*m_fluxGL[a_level],0.0);
   levelAllocate(&m_calvingVelocity[a_level],a_grids, SpaceDim, IntVect::Unit); setVal(*m_calvingVelocity[a_level],0.0);
   levelAllocate(&m_deltaTopography[a_level],a_grids, 1, IntVect::Zero);
@@ -4095,9 +4096,13 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
   if (a_stage != CalvingModel::Initialization)
     notifyObservers(Observer::PreCalving);
 
-  Real calved_volume_0 = computeSum(m_calvedIceThickness,  m_refinement_ratios,
-				    m_amrDx[0], Interval(0,0), 0);
-  
+  int n_comp_ablation = 2;
+  Real ablated_volume_0[n_comp_ablation];
+  for (int comp = 0; comp < n_comp_ablation; comp++) 
+  {
+	ablated_volume_0[comp] = computeSum(m_calvedIceThickness,  m_refinement_ratios,
+				    m_amrDx[0], Interval(comp,comp), 0);
+  }
   
   // calve ice accordind the calved area (m_calvedIceArea)
   for (int lev=0; lev<= m_finest_level; lev++)
@@ -4106,47 +4111,58 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
 	{
 	  FArrayBox& newH = m_vect_coordSys[lev]->getH()[dit];
 	  FArrayBox& frac = (*m_iceFrac[lev])[dit];
-	  const FArrayBox& calved_frac = (*m_calvedIceArea[lev])[dit];
+	  const FArrayBox& ablated_frac = (*m_calvedIceArea[lev])[dit];
 	  Real frac_tol = TINY_FRAC;
-	  Real thk_tol = 1.0; //TINY_THICKNESS;
+	  Real thk_tol = TINY_THICKNESS;
 	  const Box& box = m_amrGrids[lev][dit];
 	  for (BoxIterator bit(box); bit.ok(); ++bit)
 	    {
 	      const IntVect& iv = bit();
-	      Real remove(0.0);
+	      Real calve(0.0); Real melt(0.0);
 	      if (newH(iv) > thk_tol)
 		{
 		  if (frac(iv) > frac_tol)	
 		    {
-		      remove = newH(iv) * calved_frac(iv)/(frac(iv) + calved_frac(iv));
+		      Real old_frac = frac(iv) + ablated_frac(iv,0) + ablated_frac(iv,1); 
+		      calve = newH(iv) * ablated_frac(iv,0)/(old_frac);
+		      melt = newH(iv) * ablated_frac(iv,1)/(old_frac);
 		    }
 		  else
 		    {
-		      remove = newH(iv);
+		      calve =  newH(iv);
 		    }
 		}
 	      else 
 		{
-		  remove = newH(iv);
+		  calve =  newH(iv); // removing more ice than we would like? 
 		}
-	      remove = std::max(0.0,remove); // no adding ice this way
-	      //calve
-	      newH(iv) -= remove;
+	      calve = std::max(0.0, calve); melt = std::max(0.0, melt); // no adding ice this way
+	      // ablate
+	      newH(iv) -= (calve + melt);
 	      //record the calving
-	      (*m_calvedIceThickness[lev])[dit](iv) += remove;
+	      (*m_calvedIceThickness[lev])[dit](iv,0) += calve;
+	      (*m_calvedIceThickness[lev])[dit](iv,1) += melt;
 	    } // end loop over cells
 	} // end loop over grids
     } // end loop over levels
 
-  Real calved_volume = computeSum(m_calvedIceThickness,  m_refinement_ratios,
-			       m_amrDx[0], Interval(0,0), 0);
 
+  Real ablated_volume[n_comp_ablation];
+  for (int comp = 0; comp < n_comp_ablation; comp++) 
+  {
+	ablated_volume[comp] = computeSum(m_calvedIceThickness,  m_refinement_ratios,
+				    m_amrDx[0], Interval(comp,comp), 0);
+  }
+  
   if (m_verbosity > 3)
     {
       pout() << "AmrIce::applyCalvingRate total vol removed "
 	     << std::setprecision(6)  << std::scientific
-	     << calved_volume - calved_volume_0
-	     << " of current calved volume " << calved_volume  
+	     << ablated_volume[0] - ablated_volume_0[0]
+	     << " of current calved volume " << ablated_volume[0]
+	     << " and " 
+	     << ablated_volume[1] - ablated_volume_0[1]
+	     << " of current frontal melt volume " << ablated_volume[1]
 	     << " (stage " << a_stage << ")"
 	     << std::endl;  
     }
@@ -4568,17 +4584,44 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
   PGAdvectFrac(frac_a, m_velocity, a_dt);
   updateInvalidIceFrac(frac_a);
   
-  // u + uc (ice velocity + calving velocity = - rate * calving dir)
+  // u (ice velocity) + ua (ablation velocity  = - ablation rate * rate * ablation dir])
+  // ablation rate |ua| = calving rate |uc| + frontal melt rate |um|
+  // assumes uc || um ! usually true. avoids extra call to PGAdvect
   Vector<LevelData<FArrayBox>* > unet(m_finest_level+1, NULL);
+  // melt proportion of ablation uc / ua
+  Vector<LevelData<FArrayBox>* > melt_prop(m_finest_level+1, NULL);
   for (int lev=0; lev<= m_finest_level; lev++)
     {
       LevelData<FArrayBox>& levelF = *a_iceFrac[lev]; 
       const DisjointBoxLayout& grids = levelF.getBoxes();
       unet[lev] = new LevelData<FArrayBox>(grids, SpaceDim, IntVect::Unit);
-      bool success = m_calvingModelPtr->getCalvingVel(*m_calvingVelocity[lev],*m_velocity[lev],
-						  grids, *this, lev);
-      CH_assert(success); // only support Calving Models that provide a vector (rather than a simple rate)
-			  
+      melt_prop[lev] = new LevelData<FArrayBox>(grids, 1, IntVect::Zero);
+//      bool success = m_calvingModelPtr->getCalvingVel(*m_calvingVelocity[lev],*m_velocity[lev],
+//						  grids, *this, lev);
+//      CH_assert(success); // only support Calving Models that provide a vector (rather than a simple rate)
+
+
+      LevelData<FArrayBox> rate(grids, 1, IntVect::Unit);
+      // determine the calving rate from the calving model
+      m_calvingModelPtr->getCalvingRate(rate, *this, lev); 
+      // add the frontal melt
+      LevelData<FArrayBox>& melt = *melt_prop[lev]; 
+      {      // \todo : make this a surface flux eval
+      	for (DataIterator dit(grids); dit.ok(); ++dit)
+      	{
+		melt[dit].setVal(10.0);
+	}
+      }
+      for (DataIterator dit(grids); dit.ok(); ++dit)
+      {
+	rate[dit] += melt[dit];
+	rate[dit] += 1.0e-10;
+	melt[dit] /= rate[dit]; 
+	rate[dit] -= 1.0e-10;
+      }
+	
+      CalvingModel::rateToVector(*m_calvingVelocity[lev], rate, *m_velocity[lev], levelF, grids, false); 
+
       // populate ghosts: don't rely on Calving Model to do this 
       if (lev > 0)
 	{
@@ -4593,9 +4636,9 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
       m_calvingVelocity[lev]->exchange();
 		
       for (DataIterator dit(grids); dit.ok(); ++dit)
-	{
-	  (*unet[lev])[dit].copy((*m_calvingVelocity[lev])[dit]);	
-	  (*unet[lev])[dit] += (*m_velocity[lev])[dit];
+	{	
+	  (*unet[lev])[dit].copy( (*m_velocity[lev])[dit] );
+	  (*unet[lev])[dit] += (*m_calvingVelocity[lev])[dit];
 	 
 	}
     }
@@ -4685,7 +4728,7 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
   // Front compression bodges 
   //CompressFront(a_iceFrac, frac_start, m_finest_level, m_cur_step);
   
-  // record the calved ice area
+  // record the calved + melted ice area
   for (int lev=0; lev<= m_finest_level; lev++)
     {
       const LevelData<FArrayBox>& levelF = *a_iceFrac[lev];
@@ -4695,23 +4738,28 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
       const DisjointBoxLayout& grids = levelF.getBoxes();
        for (DataIterator dit(grids); dit.ok(); ++dit)
   	{
-  	  FArrayBox calved_frac(grids[dit], 1);
-  	  calved_frac.copy(levelFa[dit]);
-  	  calved_frac -= levelF[dit];
+  	  FArrayBox ablated_frac(grids[dit], 1);
+  	  ablated_frac.copy(levelFa[dit]);
+  	  ablated_frac -= levelF[dit];
 	  
 	  //enforce calved_frac < frac advected
-	  FORT_MINFAB(CHF_FRA(calved_frac), 
+	  FORT_MINFAB(CHF_FRA(ablated_frac), 
 		      CHF_CONST_FRA(levelFa[dit]), 
-		      CHF_BOX(calved_frac.box()));
+		      CHF_BOX(ablated_frac.box()));
 	  
 	  //enforce calved_frac >= 0.0
 	  Real zero = 0.0;
-	  FORT_MAXFAB1(CHF_FRA(calved_frac), 
+	  FORT_MAXFAB1(CHF_FRA(ablated_frac), 
                        CHF_CONST_REAL(zero), 
-                       CHF_BOX(calved_frac.box()));
-
-	  
-  	  levelCalvedFrac[dit] += calved_frac;
+                       CHF_BOX(ablated_frac.box()));
+	
+	  //Real calved_prop = 1.0; // \todo convert to FAB, stores calving/(melt + calving) ratio
+	  FArrayBox melt_frac(grids[dit],1); 
+	  melt_frac.copy(ablated_frac); 
+	  melt_frac *= (*melt_prop[lev])[dit];
+	  ablated_frac -= melt_frac; // now stores calved = ablated - melt
+  	  levelCalvedFrac[dit].plus(ablated_frac, 0, 0, 1);
+	  levelCalvedFrac[dit].plus(melt_frac, 0, 1, 1);
   	}
     }
   
@@ -4719,6 +4767,7 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
   // clean up
   for (int lev=0; lev<= m_finest_level; lev++)
     {
+      if (melt_prop[lev]) {delete melt_prop[lev]; melt_prop[lev] = NULL;}
       if (unet[lev]) {delete  (unet[lev]); unet[lev] = NULL;}
       if (frac_a[lev]) {delete  (frac_a[lev]); frac_a[lev] = NULL;}
       if (frac_start[lev]) {delete  (frac_start[lev]); frac_start[lev] = NULL;}

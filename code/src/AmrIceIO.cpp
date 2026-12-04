@@ -3317,32 +3317,32 @@ void AmrIce::initCFData()
       m_cf_field_interval.push_back( Interval(0,0));
     }
 
- // // vertical front mass balance
- //  if (test(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME,ppf,false))
- //    {
- //      pout() << "AmrIceIO:: CF vertical front mb" << endl;
- //      m_uniform_cf_data_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME);
-  //m_uniform_cf_time_integration.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME));
- //      m_uniform_cf_standard_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_CF_NAME);
- //      m_uniform_cf_long_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_LONG_NAME);
- //      m_uniform_cf_units.push_back("kg m^-2 yr^-1");
- //      m_cf_field_function.push_back
- // 	([this](int a_lev, LevelData<FArrayBox>& a_buf)
- // 	 {
- // 	   LevelSigmaCS& levelCS = *m_vect_coordSys[a_lev];
- // 	   Real rhoi = levelCS.iceDensity();
+ // vertical front mass balance
+   if (test(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME,ppf,false))
+     {
+       pout() << "AmrIceIO:: CF vertical front mb" << endl;
+       m_uniform_cf_data_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME);
+       m_uniform_cf_time_integration.push_back(time_integration(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_SHORT_NAME));
+       m_uniform_cf_standard_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_CF_NAME);
+       m_uniform_cf_long_name.push_back(CFIO_FIELD_ICE_FRONT_CALVING_AND_MELT_LONG_NAME);
+       m_uniform_cf_units.push_back("kg m^-2 yr^-1");
+       m_cf_field_function.push_back
+  	([this](int a_lev, LevelData<FArrayBox>& a_buf)
+  	 {
+  	   LevelSigmaCS& levelCS = *m_vect_coordSys[a_lev];
+  	   Real rhoi = levelCS.iceDensity();
 
- // 	   for (DataIterator dit=a_buf.dataIterator(); dit.ok(); ++dit)
- // 	     {
- // 	       //a_buf[dit].copy((*m_calvedIceArea[a_lev])[dit]);
- // 	       a_buf[dit].plus((*m_calvedIceThickness[a_lev])[dit]);
- // 	       a_buf[dit] *= rhoi;
- // 	     }
- // 	   return &a_buf;
- // 	} );
+  	   for (DataIterator dit=a_buf.dataIterator(); dit.ok(); ++dit)
+  	     {
+  	       a_buf[dit].copy((*m_calvedIceThickness[a_lev])[dit],0,0,1); //calving
+  	       a_buf[dit].plus((*m_calvedIceThickness[a_lev])[dit],1,0,1); //melting
+  	       a_buf[dit] *= -rhoi/m_dt;
+  	     }
+  	   return &a_buf;
+  	} );
 
- //      m_cf_field_interval.push_back( Interval(0,0));
- //    }
+       m_cf_field_interval.push_back( Interval(0,0));
+     }
 
  /* 
     Fields from Table A3 from Nowicki et al, Geosci. Model Dev., 9, 4521–4545, 2016 

@@ -27,6 +27,13 @@ public:
 
   enum Stage { Initialization, PreVelocitySolve, PostVelocitySolve, PostThicknessAdvection, PostRegrid, MAX_STAGE};
 
+  // convert scalar frontal ablation rate to a vector v || to grad(f) or -u  
+  static void  rateToVector(LevelData<FArrayBox>& a_v,
+	        const LevelData<FArrayBox>& a_r, 
+		const LevelData<FArrayBox>& a_u, 
+		const LevelData<FArrayBox>& a_f,
+		const DisjointBoxLayout& a_grids, 
+		bool a_front_normal);
 
   /// evaluate the calving criterion: sets critical to true where passed 
   virtual void evaluateCriterion(LevelData<BaseFab<bool > >& a_critical, 
@@ -43,10 +50,10 @@ public:
   virtual CalvingModel* new_CalvingModel() = 0;
 
   ///cell centred frontal ablation vector, if implelmented. Returns false  by default
-  virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
-			      const LevelData<FArrayBox>& a_centreIceVel,
-			      const DisjointBoxLayout& a_grids,
-			      const AmrIce& a_amrIce,int a_level);
+//  virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
+//			      const LevelData<FArrayBox>& a_centreIceVel,
+//			      const DisjointBoxLayout& a_grids,
+//			      const AmrIce& a_amrIce,int a_level);
 
   
   /// frontal ablation rate.
@@ -171,13 +178,13 @@ public:
   virtual void getCalvingRate(LevelData<FArrayBox>& a_calvingRate, 
 			      const AmrIce& a_amrIce,int a_level);
 
- 
+/* 
   virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
 			      const LevelData<FArrayBox>& a_centreIceVel,
 			      const DisjointBoxLayout& a_grids,
 			      const AmrIce& a_amrIce,int a_level);
   
-  
+*/  
   virtual ~CompositeCalvingModel();
   
   // this is public for simplicity
@@ -290,12 +297,12 @@ public:
   virtual CalvingModel* new_CalvingModel();
 
   ///cell centred frontal ablation vector
-  virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
+/*  virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
 			      const LevelData<FArrayBox>& a_centreIceVel,
 			      const DisjointBoxLayout& a_grids,
 			      const AmrIce& a_amrIce,int a_level);
   
-
+*/
   
   //frontal ablation scalar
   virtual void getCalvingRate(LevelData<FArrayBox>& a_calvingRate, 
@@ -336,14 +343,14 @@ public:
   
   virtual CalvingModel* new_CalvingModel();
 
-
+/*
   ///cell centred frontal ablation vector
   virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
 			      const LevelData<FArrayBox>& a_centreIceVel,
 			      const DisjointBoxLayout& a_grids,
 			      const AmrIce& a_amrIce,int a_level);
 
-  
+  */
   virtual void getCalvingRate(LevelData<FArrayBox>& a_calvingRate, 
 			      const AmrIce& a_amrIce,int a_level);
 
@@ -372,13 +379,13 @@ public:
   virtual ~CriterionToRateCalvingModel();
   
   virtual CalvingModel* new_CalvingModel();
-
+/*
   ///cell centred frontal ablation vector
   virtual bool getCalvingVel (LevelData<FArrayBox>& a_centreCalvingVel,
 			      const LevelData<FArrayBox>& a_centreIceVel,
 			      const DisjointBoxLayout& a_grids,
 			      const AmrIce& a_amrIce,int a_level);
-    
+  */  
   //frontal ablation scalar
   virtual void getCalvingRate(LevelData<FArrayBox>& a_calvingRate, 
 			      const AmrIce& a_amrIce,int a_level);
