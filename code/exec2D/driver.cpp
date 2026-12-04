@@ -189,6 +189,14 @@ int main(int argc, char* argv[]) {
 
     amrObject.setBasalFlux(basal_flux_ptr); 
     //delete basal_flux_ptr;
+    // ---------------------------------------------
+    // set frontal flux.
+    // ---------------------------------------------
+    SurfaceFlux* frontal_flux_ptr = SurfaceFlux::parse("frontalFlux");
+    if (frontal_flux_ptr != NULL)
+      {
+        amrObject.setFrontalFlux(frontal_flux_ptr);
+      }
      // ---------------------------------------------
     // set topography (bedrock) flux. 
     // ---------------------------------------------

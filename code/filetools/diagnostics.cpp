@@ -135,7 +135,7 @@ void reportConservationInside(Vector<NameUnitValue>& report,
 		   {
 		     Real sumScalar;
 		     MaskedIntegration::integrateScalarInside
-		       (sumScalar, inside ,coords, scalar, topography, thickness,
+		       (sumScalar, inside ,coords, scalar, 0, topography, thickness,
 			iceFrac,sectorMaskFraction, dx, ratio, finestLevel,  maskNo, maskComp);
 		     return sumScalar;
 		   };

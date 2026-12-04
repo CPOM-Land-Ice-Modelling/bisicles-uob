@@ -179,6 +179,7 @@ AmrIce::AmrIce() : m_velSolver(NULL),
                    m_thicknessIBCPtr(NULL), 
                    m_surfaceFluxPtr(NULL),
 		   m_basalFluxPtr(NULL),
+		   m_frontalFluxPtr(NULL),
 		   m_surfaceHeatBoundaryDataPtr(NULL),
 		   m_basalHeatBoundaryDataPtr(NULL),
 		   m_topographyFluxPtr(NULL),
@@ -757,6 +758,11 @@ AmrIce::~AmrIce()
     {
       delete m_basalFluxPtr;
       m_basalFluxPtr = NULL;
+    }
+  if (m_frontalFluxPtr != NULL)
+    {
+      delete m_frontalFluxPtr;
+      m_frontalFluxPtr = NULL;
     }
   if (m_calvingModelPtr != NULL)
     {
@@ -4113,7 +4119,7 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
 	  FArrayBox& frac = (*m_iceFrac[lev])[dit];
 	  const FArrayBox& ablated_frac = (*m_calvedIceArea[lev])[dit];
 	  Real frac_tol = TINY_FRAC;
-	  Real thk_tol = 1.0; // TINY_THICKNESS;
+	  Real thk_tol = 1.0; //TINY_THICKNESS;
 	  const Box& box = m_amrGrids[lev][dit];
 	  for (BoxIterator bit(box); bit.ok(); ++bit)
 	    {
@@ -4606,12 +4612,15 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
       m_calvingModelPtr->getCalvingRate(rate, *this, lev); 
       // add the frontal melt
       LevelData<FArrayBox>& melt = *melt_prop[lev]; 
-      {      // \todo : make this a surface flux eval
-      	for (DataIterator dit(grids); dit.ok(); ++dit)
-      	{
-		melt[dit].setVal(0.0);
+      if (m_frontalFluxPtr != NULL)
+	m_frontalFluxPtr->surfaceThicknessFlux(melt, *this, lev, a_dt);
+      else
+	{
+	  for (DataIterator dit(grids); dit.ok(); ++dit)
+	    {
+	      melt[dit].setVal(0.0);
+	    }
 	}
-      }
       for (DataIterator dit(grids); dit.ok(); ++dit)
       {
 	rate[dit] += melt[dit];

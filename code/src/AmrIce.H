@@ -131,6 +131,17 @@ public:
     m_basalFluxPtr = a_basalFluxPtr->new_surfaceFlux(); 
   }
 
+  /// set frontal flux for ice sheet
+  void setFrontalFlux(SurfaceFlux* a_frontalFluxPtr)
+  {
+    if (m_frontalFluxPtr != NULL)
+      {
+	delete(m_frontalFluxPtr);
+	m_frontalFluxPtr = NULL;
+      }
+    m_frontalFluxPtr = a_frontalFluxPtr->new_surfaceFlux(); 
+  }
+
   /// set surface Heat flux for ice sheet
   void setSurfaceHeatBoundaryData(SurfaceFlux* a_surfaceHeatBoundaryDataPtr, bool a_dirichlett, bool a_temperature)
   {
@@ -921,6 +932,8 @@ protected:
   SurfaceFlux* m_surfaceFluxPtr;
   /// sets basal flux for ice sheet
   SurfaceFlux* m_basalFluxPtr;
+  /// sets frontal flux for ice sheet
+  SurfaceFlux* m_frontalFluxPtr;
   
    /// sets surface heat flux or internalEnergy for ice sheet
   SurfaceFlux* m_surfaceHeatBoundaryDataPtr;
