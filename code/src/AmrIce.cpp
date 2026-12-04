@@ -4609,7 +4609,7 @@ void AmrIce::advectIceFrac2(Vector<LevelData<FArrayBox>* >& a_iceFrac,
       {      // \todo : make this a surface flux eval
       	for (DataIterator dit(grids); dit.ok(); ++dit)
       	{
-		melt[dit].setVal(10.0);
+		melt[dit].setVal(0.0);
 	}
       }
       for (DataIterator dit(grids); dit.ok(); ++dit)
