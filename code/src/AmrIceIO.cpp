@@ -2036,9 +2036,9 @@ AmrIce::readCheckpointFile(HDF5Handle& a_handle)
 	  m_cellMuCoef[lev] = new LevelData<FArrayBox>(levelDBL, 1, ghostVect);
 	  m_velRHS[lev] = new LevelData<FArrayBox>(levelDBL, SpaceDim, IntVect::Zero);
 	  m_surfaceThicknessSource[lev] =  new LevelData<FArrayBox>(levelDBL,   1, IntVect::Unit) ;
-	  m_calvedIceArea[lev] = new LevelData<FArrayBox>(levelDBL, 1, IntVect::Unit);
+	  m_calvedIceArea[lev] = new LevelData<FArrayBox>(levelDBL, 2, IntVect::Unit);
 	  m_basalThicknessSource[lev] = new LevelData<FArrayBox>(levelDBL,   1, IntVect::Unit) ;
-	  m_calvedIceThickness[lev] =  new LevelData<FArrayBox>(levelDBL,   1, IntVect::Unit) ;
+	  m_calvedIceThickness[lev] =  new LevelData<FArrayBox>(levelDBL,   2, IntVect::Unit) ;
 	  if (m_calvedIceThickness[lev]) setVal( *m_calvedIceThickness[lev], 0.0);
 	  m_fluxGL[lev] =  new LevelData<FArrayBox>(levelDBL,   1, IntVect::Unit) ;
 	  if (m_fluxGL[lev]) setVal( *m_fluxGL[lev], 0.0);

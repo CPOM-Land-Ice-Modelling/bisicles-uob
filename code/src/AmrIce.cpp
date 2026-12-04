@@ -4113,7 +4113,7 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
 	  FArrayBox& frac = (*m_iceFrac[lev])[dit];
 	  const FArrayBox& ablated_frac = (*m_calvedIceArea[lev])[dit];
 	  Real frac_tol = TINY_FRAC;
-	  Real thk_tol = TINY_THICKNESS;
+	  Real thk_tol = 1.0; // TINY_THICKNESS;
 	  const Box& box = m_amrGrids[lev][dit];
 	  for (BoxIterator bit(box); bit.ok(); ++bit)
 	    {
