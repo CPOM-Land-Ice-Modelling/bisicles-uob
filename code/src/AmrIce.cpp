@@ -4184,25 +4184,23 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
 void
 AmrIce::updateInvalidIceFrac(Vector<LevelData<FArrayBox> * > a_iceFrac)
 {
-  for (int lev=0; lev<= m_finest_level; lev++)
-    {
+  for (int lev = m_finest_level; lev > 0; lev--)
+    {  
+      CoarseAverage av(m_amrGrids[lev], 1, m_refinement_ratios[lev-1]);
+      av.averageToCoarse(*a_iceFrac[lev-1],*a_iceFrac[lev]);	
+    }	
+
+  for (int lev = 0 ; lev <= m_finest_level; lev++)
+  {
       LevelData<FArrayBox>& levelFrac = *a_iceFrac[lev];
-      const DisjointBoxLayout& fracGrids = levelFrac.getBoxes();
-      Real levelDx = m_amrDx[lev];
-      
-      if (lev < m_finest_level)
-	{
-	  CoarseAverage av(m_amrGrids[lev+1], 1, m_refinement_ratios[lev]);
-	  av.averageToCoarse(levelFrac,*a_iceFrac[lev+1]);	    }
-      
-      if (lev > 0)
-	{
-	  int nGhost = levelFrac.ghostVect()[0];
-	  PiecewiseLinearFillPatch pwl(m_amrGrids[lev], m_amrGrids[lev-1],
+      int nGhost = levelFrac.ghostVect()[0];
+      if (lev > 0) 
+      {
+      	PiecewiseLinearFillPatch pwl(m_amrGrids[lev], m_amrGrids[lev-1],
 				       1, m_amrDomains[lev-1], m_refinement_ratios[lev-1],
 				       nGhost);
-	  pwl.fillInterp(levelFrac,*m_iceFrac[lev-1],*m_iceFrac[lev-1],0.0, 0, 0, 1);  
-	}
+        pwl.fillInterp(levelFrac,*m_iceFrac[lev-1],*m_iceFrac[lev-1],0.0, 0, 0, 1);  
+      }
       m_thicknessIBCPtr->setIceFractionBCs(levelFrac,m_amrDomains[lev],dx(lev), time(), m_dt);
       levelFrac.exchange();
     }

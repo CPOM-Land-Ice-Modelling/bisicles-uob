@@ -17,6 +17,7 @@
 #include "BoxIterator.H"
 #include "ParmParse.H"
 #include "LevelMappedDerivatives.H"
+#include "CoarseAverage.H"
 #include "VCAMRPoissonOp2.H"
 #include "SigmaCSF_F.H"
 #include "amrIceF_F.H"
@@ -348,11 +349,13 @@ void AMRMelange::timestep(Real a_dt, AmrIce& a_amrIce)
   source.resize(m_finestLevel + 1);
   for (int lev=0; lev<= m_finestLevel; lev++)
     {
-      source[lev] = new LevelData<FArrayBox>(m_grids[lev],1,IntVect::Unit);
+      source[lev] = new LevelData<FArrayBox>(m_grids[lev],MELANGE_N_COMP,IntVect::Unit);
     }
   // source terms
   computeSource(source, a_amrIce, a_dt);
-  
+  //writeLevel(source[0]);
+  //CH_assert(false);
+
   // if we had an advection term, might deal with it here. But for now, u_adv = 0.0
 
   
@@ -411,7 +414,7 @@ void AMRMelange::computeSource(Vector<LevelData<FArrayBox>* >& a_source,
 	     {
 	       FArrayBox& src = (*a_source[lev])[dit];
 	       const FArrayBox& calved_h = (*a_amrIce.calvedIceThickness()[lev])[dit];
-	       FArrayBox calving_flux(src.box(), 1);
+	       FArrayBox calving_flux(src.box(), MELANGE_N_COMP);
 	       calving_flux.copy(calved_h);
 	       calving_flux *= (1.0 / a_dt);
 	       src += calving_flux;
@@ -456,9 +459,11 @@ void AMRMelange::updateMelange
   
   for (int lev=0; lev <= m_finestLevel ; ++lev)
     {
-      I[lev] = RefCountedPtr<LevelData<FArrayBox> >(new LevelData<FArrayBox>(m_grids[lev], 1, IntVect::Unit));
-      K[lev] = RefCountedPtr<LevelData<FluxBox> >(new LevelData<FluxBox>(m_grids[lev], 1, IntVect::Unit));
-      rhs[lev] = new LevelData<FArrayBox>(m_grids[lev], 1, IntVect::Unit);
+      I[lev] = RefCountedPtr<LevelData<FArrayBox> >(new LevelData<FArrayBox>(m_grids[lev], MELANGE_N_COMP, 
+			      IntVect::Unit));
+      K[lev] = RefCountedPtr<LevelData<FluxBox> >(new LevelData<FluxBox>(m_grids[lev], MELANGE_N_COMP, 
+			      IntVect::Unit));
+      rhs[lev] = new LevelData<FArrayBox>(m_grids[lev], MELANGE_N_COMP, IntVect::Unit);
       //M[lev] = new LevelData<FArrayBox>(m_grids[lev], 1, IntVect::Unit);
 
       
@@ -483,10 +488,11 @@ void AMRMelange::updateMelange
 	      for (BoxIterator bit(b); bit.ok(); ++bit)
 		{
 		  const IntVect& iv = bit();
-		  IntVect ivp = iv + BASISV(dir);
-		  Real km =  std::max( w(iv), 0.0) * std::max(1.0-s(iv) , 0.0);
-		  Real kp =  std::max( w(ivp), 0.0) * std::max(1.0-s(ivp) , 0.0);
-		  (*K[lev])[dit][dir](iv) = m_diffusion_factor * std::max(kp,km);
+		  IntVect ivm = iv - BASISV(dir);
+		  Real km =  std::max( w(ivm), 0.0) * std::max(1.0-s(ivm) , 0.0);
+		  Real kp =  std::max( w(iv), 0.0) * std::max(1.0-s(iv) , 0.0);
+		  (*K[lev])[dit][dir](iv,0) = m_diffusion_factor * std::max(kp,km);
+		  (*K[lev])[dit][dir](iv,1) = m_diffusion_factor * std::max(kp,km);
 		}
 	    }
 	  
@@ -513,7 +519,7 @@ void AMRMelange::updateMelange
    mgSolver.m_pre = numMGSmooth;
    mgSolver.m_post = numMGSmooth;
    mgSolver.m_bottom = numMGSmooth;
-   
+   mgSolver.m_iterMax = 4; 
    mgSolver.solve(a_melange, rhs, m_finestLevel , 0,  false);
 
   //dont allow melange to be negative
@@ -528,20 +534,26 @@ void AMRMelange::updateMelange
                        CHF_BOX(melange.box()));
         }
     }
-  
+
+  for (int lev = m_finestLevel; lev > 0; lev--)
+  {
+    CoarseAverage av(m_grids[lev], MELANGE_N_COMP, m_ratio[lev-1]);
+    av.averageToCoarse(*a_melange[lev-1],*a_melange[lev]);
+  }  
 }
 
 #ifdef CH_USE_HDF5
 void AMRMelange::addPlotVars(Vector<std::string>& a_vars)
 {
-  a_vars.push_back("melangeThickness");
+  a_vars.push_back("melangeIceThickness");
+  a_vars.push_back("melangeWaterThickness");
 }
 
 void AMRMelange::writePlotData(LevelData<FArrayBox>& a_data, int a_level)
 {
   for (DataIterator dit(m_grids[a_level]);dit.ok();++dit)
     {
-      a_data[dit].copy( (*m_melange[a_level])[dit],0,0,1);
+      a_data[dit].copy( (*m_melange[a_level])[dit],0,0,2);
     }
 }
 
@@ -550,13 +562,13 @@ void AMRMelange::writePlotData(LevelData<FArrayBox>& a_data, int a_level)
 /// fill a_var with the names of variables to add to the checkpoint file 
 void AMRMelange::addCheckVars(Vector<std::string>& a_vars)
 {
-  a_vars.push_back("melangeThck");
+  a_vars.push_back("melangeData");
 }
   
 /// copy level a_level checkpoint data to  LevelData<FArrayBox>& a_data
 void AMRMelange::writeCheckData(HDF5Handle& a_handle, int a_level)
 {
-  write(a_handle, *m_melange[a_level], "melangeThck", m_melange[a_level]->ghostVect());
+  write(a_handle, *m_melange[a_level], "melangeData", m_melange[a_level]->ghostVect());
 }
   
 /// read level a_level checkpoint data from  LevelData<FArrayBox>& a_data
@@ -566,7 +578,7 @@ void AMRMelange::readCheckData(HDF5Handle& a_handle, HDF5HeaderData&  a_header, 
   map<std::string, std::string>::const_iterator i;
   for (i = a_header.m_string.begin(); i!= a_header.m_string.end(); ++i)
     {
-      containsMelangeData |= (i->second == "melangeThckData");
+      containsMelangeData |= (i->second == "melangeData");
     }
 
   if (containsMelangeData)

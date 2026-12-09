@@ -17,7 +17,7 @@
 #include "NamespaceHeader.H"
 
 #define MELANGE_N_GHOST 1
-#define MELANGE_N_COMP 1
+#define MELANGE_N_COMP 2
 
 /// Continuum melange transport model.
 /**
@@ -26,17 +26,17 @@
    with ocean and/or iceberg model. Ice removed from the ice sheet 
    through calving, either by flowing across the front or
    by larger scale ice shelf collapse is transferred to 
-   a melange thickness field defined on the same domain.
+   melange ice and water thickness field defined on the same domain.
    To enable the model, set the ParmParse option
 
    - `melange_model = true`
 
    The ocean / iceberg model is expected to provide
-   a melange source as a SurfaceFlux (i.e, much as
+   melange ice and water sources, each as as SurfaceFlux (i.e, much as
    an oceanic melt rate would be supplied to the
    ice sheet). Provided that this field balances the
-   source of melange from the ice sheet, the melange
-   thickness will not grow over time.
+   source of melange ice and water from the ice sheet, the melange
+   thicknesses will not grow over time.
 
    To specify the surface flux, set the components of 
    melange_model.external_source. For example
