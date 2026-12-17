@@ -588,7 +588,7 @@ c-------------------------------------------------
       ii2 = CHF_ID(dir,2)]
       
       CHF_AUTOMULTIDO[fbox ; i]
-      face(CHF_AUTOIX[i]) = half * 
+      face(CHF_AUTOIX[i]) = 2.0 * 
      &     cell(CHF_AUTOIX[i]) * cell (CHF_OFFSETIX[i;-ii]) / 
      &     (tiny + cell(CHF_AUTOIX[i]) + cell (CHF_OFFSETIX[i;-ii]))
       CHF_ENDDO
