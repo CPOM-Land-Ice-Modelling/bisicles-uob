@@ -4119,28 +4119,22 @@ AmrIce::applyCalvingRate(CalvingModel::Stage a_stage)
 	  FArrayBox& frac = (*m_iceFrac[lev])[dit];
 	  const FArrayBox& ablated_frac = (*m_calvedIceArea[lev])[dit];
 	  Real frac_tol = TINY_FRAC;
-	  Real thk_tol = 1.0; //TINY_THICKNESS;
+	  Real thk_tol = 1.0; //TINY_THICKNESS; \todo fix the velocity solver allow a lower thk_tol
 	  const Box& box = m_amrGrids[lev][dit];
 	  for (BoxIterator bit(box); bit.ok(); ++bit)
 	    {
 	      const IntVect& iv = bit();
 	      Real calve(0.0); Real melt(0.0);
-	      if (newH(iv) > thk_tol)
+	      if ( (newH(iv) > thk_tol) && frac(iv) > frac_tol)
 		{
-		  if (frac(iv) > frac_tol)	
-		    {
-		      Real old_frac = frac(iv) + ablated_frac(iv,0) + ablated_frac(iv,1); 
-		      calve = newH(iv) * ablated_frac(iv,0)/(old_frac);
-		      melt = newH(iv) * ablated_frac(iv,1)/(old_frac);
-		    }
-		  else
-		    {
-		      calve =  newH(iv);
-		    }
+		  Real old_frac = frac(iv) + ablated_frac(iv,0) + ablated_frac(iv,1); 
+		  calve = newH(iv) * ablated_frac(iv,0)/(old_frac);
+		  melt = newH(iv) * ablated_frac(iv,1)/(old_frac);
 		}
-	      else 
+	      else
 		{
-		  calve =  newH(iv); // removing more ice than we would like? 
+		   calve =  0.5 * newH(iv);
+		   melt = calve;
 		}
 	      calve = std::max(0.0, calve); melt = std::max(0.0, melt); // no adding ice this way
 	      // ablate
